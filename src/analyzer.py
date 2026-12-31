@@ -2347,6 +2347,7 @@ class AnalysisResult:
     market_structure_context: Optional[Dict[str, Any]] = None
     # ========== 近期已确认 K 线形态证据（确定性引擎产出，不从模型输出反填）==========
     candlestick_patterns: List[Dict[str, str]] = field(default_factory=list)
+    closing_signals: Optional[dict] = None
 
     def to_dict(self) -> Dict[str, Any]:
         """转换为字典"""

@@ -155,6 +155,7 @@ class StockReportViewModel:
     dividend: Tuple[MetricVM, ...] = ()
     # Structured optional context blocks (phase_decision, strategy_synthesis, history)
     context_sections: Tuple[ContextSectionVM, ...] = ()
+    closing_signals: Optional[dict] = None
 
 
 @dataclass(frozen=True)
@@ -703,6 +704,7 @@ def build_stock_viewmodel(
         checklist=_build_checklist(battle.get("action_checklist"), labels),
         attribution=_build_attribution(dashboard.get("signal_attribution"), labels),
         snapshot_items=snapshot_items,
+        closing_signals=getattr(result, "closing_signals", None),
         technicals=_build_technicals(
             data_persp,
             labels,

@@ -216,6 +216,30 @@ def _ui(lang: str) -> Dict[str, str]:
     }
 
 
+def _closing_lines(data: dict, en: bool) -> str:
+    missing = "Insufficient history" if en else "数据不足"
+    if not data:
+        return "Closing indicators unavailable" if en else "收盘技术指标暂不可用"
+    title = "Close" if en else "收盘价"
+    lines = [f"**{title} · {data['date']} · {data['close']:.2f}**"]
+    for n, value in data["averages"].items():
+        text = missing if value is None else f"{value:.2f}  ({(data['close'] / value - 1):+.2%})"
+        lines.append(f"MA{n}  {text}")
+    lines.append("**Crosses · latest in sample**" if en else "**交叉监控 · 样本内最近一次**")
+    sides = ("Below", "Equal", "Above") if en else ("下方", "持平", "上方")
+    for label, item in data["signals"].items():
+        if item is None:
+            lines.append(f"{label}  {missing}")
+            continue
+        event = ("No cross" if en else "未交叉") if item["comparable"] else missing
+        if item["event"]:
+            golden = "Golden cross" if en else "金叉"
+            death = "Death cross" if en else "死叉"
+            event = f"{golden if item['event'] > 0 else death} {item['date']}"
+        lines.append(f"{label}  {sides[item['side'] + 1]} · {event}")
+    return "\n".join(lines)
+
+
 def _build_stock_elements(s: Any, ui: Dict[str, str], *, show_stock_heading: bool = False) -> List[Dict[str, Any]]:
     elems: List[Dict[str, Any]] = []
 
@@ -244,6 +268,10 @@ def _build_stock_elements(s: Any, ui: Dict[str, str], *, show_stock_heading: boo
         if time_s:
             content += f"\n<font color='grey'>{time_s}</font>"
         elems.append({"tag": "markdown", "content": content})
+
+    closing = getattr(s, "closing_signals", None)
+    if isinstance(closing, dict):
+        elems.append({"tag": "markdown", "content": _closing_lines(closing, s.report_language == "en")})
 
     # Alert-First risk alerts
     risks = list(getattr(s, "risk_alerts", ()) or ())

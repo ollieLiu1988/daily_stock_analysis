@@ -146,6 +146,8 @@ daily_stock_analysis/
 | `SHARE_IMAGE_XIAOHONGSHU_QR_PATH` | 分享图小红书二维码文件路径；支持绝对路径或相对项目根目录，全部小红书配置留空时使用仓库内置二维码 | 可选 |
 | `PREFETCH_REALTIME_QUOTES` | 设为 `false` 可禁用实时行情预取，避免 efinance/akshare_em 全市场拉取（默认 true） | 可选 |
 
+美股飞书个股卡片会显示最近已收盘日的 MA20/50/60/120/200、收盘价相对各均线的乖离率，以及 MA20/60、60/120、120/200、50/200 和 MACD（DIF/DEA）的位置及最近交叉日期。取最近最多 300 个连续交易日，数据不足不替代。Actions 设 `SINGLE_STOCK_NOTIFY=true`、`REPORT_TYPE=full`，运行 `full` 同时推送大盘，或用 `stocks-only` 单测个股。
+
 > 兼容性说明：`REPORT_SHOW_LLM_MODEL` 维持默认 `true` 的原始展示语义，关闭时只影响底部模型文案输出。该配置不会变更 provider/model/Base URL、LiteLLM 路由、模型保存、迁移或清理语义；回退方式为恢复或删除该变量，并设为 `true`。
 
 > 说明：`REPORT_LANGUAGE` 影响报告文本、Web 报告页固定文案与未显式指定语言的 Agent Chat 回复；WebUI 页面语言（导航、登录页、侧边栏、设置页、通用控件）使用独立状态，不与其联动。

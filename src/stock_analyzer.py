@@ -522,6 +522,46 @@ class StockTrendAnalyzer:
             df['MA60'] = df['MA20']  # 数据不足时使用 MA20 替代
         return df
 
+    def closing_signals(self, frame: pd.DataFrame, sessions: Sequence[date]) -> dict:
+        """按已收盘交易日对齐。缺口之前的数据不能跨过缺口计算交叉。"""
+        if frame.empty or not sessions:
+            return {}
+        values = pd.to_numeric(frame["close"], errors="coerce")
+        values.index = pd.to_datetime(frame["date"]).dt.date
+        close = values.reindex(sessions)
+        invalid = ~np.isfinite(close) | (close <= 0)
+        if invalid.any():
+            close = close.iloc[np.flatnonzero(invalid)[-1] + 1:]
+        if close.empty:
+            return {}
+
+        averages = {n: close.rolling(n).mean() for n in (20, 50, 60, 120, 200)}
+        spreads = {f"MA{a}/MA{b}": averages[a] - averages[b]
+                   for a, b in ((20, 60), (60, 120), (120, 200), (50, 200))}
+        macd = self._calculate_macd(close.to_frame("close"))
+        spreads["MACD"] = (macd["MACD_DIF"] - macd["MACD_DEA"]).iloc[33:]
+        signals = {}
+        for label, spread in spreads.items():
+            diff = spread.dropna().round(10)
+            if diff.empty:
+                signals[label] = None
+                continue
+            previous = diff.shift()
+            events = diff[((previous <= 0) & (diff > 0)) | ((previous >= 0) & (diff < 0))]
+            signals[label] = {
+                "side": int(np.sign(diff.iloc[-1])),
+                "event": int(np.sign(events.iloc[-1])) if not events.empty else None,
+                "date": events.index[-1].isoformat() if not events.empty else None,
+                "comparable": len(diff) >= 2,
+            }
+        return {
+            "date": close.index[-1].isoformat(),
+            "close": float(close.iloc[-1]),
+            "averages": {n: float(ma.iloc[-1]) if len(close) >= n else None
+                         for n, ma in averages.items()},
+            "signals": signals,
+        }
+
     def _calculate_macd(self, df: pd.DataFrame) -> pd.DataFrame:
         """
         计算 MACD 指标

@@ -690,7 +690,7 @@ class StockAnalysisPipeline:
             df, source_name = self.fetcher_manager.get_daily_data(
                 code,
                 end_date=target_date.strftime("%Y-%m-%d"),
-                days=30,
+                days=300 if get_market_for_stock(code) == "us" else 30,
             )
 
             if df is None or df.empty:
@@ -5620,6 +5620,24 @@ class StockAnalysisPipeline:
             logger.debug("[%s] Auto-hydrate local portfolio context skipped: %s", code, exc)
             return None
 
+    def _us_closing_signals(self, code, current_time):
+        from src.core.trading_calendar import get_completed_trading_date, get_exchange_sessions_in_range
+        from src.services.history_loader import cached_daily_frame, get_frozen_target_date
+
+        end = get_completed_trading_date("us", current_time=get_market_now("us", current_time=current_time))
+        if end is None:
+            return {}
+        end = min(end, get_frozen_target_date() or end)
+        start = end - timedelta(days=450)
+        sessions = get_exchange_sessions_in_range("us", start, end)
+        if not sessions:
+            return {}
+        bars = self.db.get_data_range(code, start, end)
+        if not bars:
+            return {}
+        frame = self._drop_stale_partial_cached_bars(cached_daily_frame(bars))
+        return self.trend_analyzer.closing_signals(frame, sessions[-300:])
+
     def process_single_stock(
         self,
         code: str,
@@ -5756,6 +5774,13 @@ class StockAnalysisPipeline:
                     f"score {result.sentiment_score}"
                 )
                 
+                if get_market_for_stock(code) == "us":
+                    try:
+                        result.closing_signals = self._us_closing_signals(code, current_time)
+                    except Exception as exc:
+                        logger.warning("[%s] Closing indicators unavailable: %s", code, exc)
+                        result.closing_signals = {}
+
                 # 单股推送模式（#55）：每分析完一只股票立即推送
                 if single_stock_notify and not _is_current_stock_cancelled():
                     self._send_single_stock_notification(
