@@ -108,6 +108,23 @@ class TestPipelineSingleStockNotify(unittest.TestCase):
         )
         return pipeline
 
+    def test_failed_us_analysis_sends_only_closes_when_enabled(self):
+        pipeline = self._build_batch_pipeline()
+        pipeline.fetch_and_save_stock_data = MagicMock(return_value=(True, None))
+        pipeline.analyze_stock = MagicMock(return_value=_make_result("NVDA", success=False))
+        pipeline._us_closing_signals = MagicMock(return_value={
+            "date": "2025-01-03", "close": 101, "averages": {200: 100}, "signals": {},
+        })
+        for enabled in (False, True):
+            self.assertEqual(pipeline.run(stock_codes=["NVDA"], send_notification=enabled), [])
+            self.assertEqual(len(pipeline.notifier.sent_reports), int(enabled))
+        text = pipeline.notifier.sent_reports[0]
+        self.assertIn("NVDA", text)
+        self.assertIn("MA200", text)
+        self.assertIn("AI 分析失败", text)
+        self.assertNotIn("JSON解析失败", text)
+        pipeline._save_local_report.assert_not_called()
+
     def test_run_single_stock_notify_serializes_notifications_on_main_thread(self):
         pipeline = self._build_batch_pipeline()
         worker_calls = []

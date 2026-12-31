@@ -5638,6 +5638,23 @@ class StockAnalysisPipeline:
         frame = self._drop_stale_partial_cached_bars(cached_daily_frame(bars))
         return self.trend_analyzer.closing_signals(frame, sessions[-300:])
 
+    def _notify_closing_only(self, code, result):
+        """Keep failed analyses out of scored reports and send only verified closes."""
+        from src.services.feishu_card_builder import format_closing_lines
+
+        data = getattr(result, "closing_signals", None)
+        if not isinstance(data, dict) or not data or not self.notifier.is_available():
+            return
+        en = normalize_report_language(getattr(self.config, "report_language", "zh")) == "en"
+        title = "Technical indicators only · AI unavailable" if en else "仅收盘技术指标 · AI 分析失败"
+        key = f"report:closing:{code}:{data['date']}"
+        sent = self.notifier.send(
+            f"## {code} · {title}\n\n{format_closing_lines(data, en)}",
+            email_stock_codes=[code], route_type="report", severity="info",
+            dedup_key=key, cooldown_key=key,
+        )
+        logger.info("[%s] Closing-only notification sent=%s", code, sent)
+
     def process_single_stock(
         self,
         code: str,
@@ -5768,19 +5785,19 @@ class StockAnalysisPipeline:
                 logger.warning("[%s] Cancelled due to timeout, discarding analysis result", code)
                 return None
             
+            if result and get_market_for_stock(code) == "us":
+                try:
+                    result.closing_signals = self._us_closing_signals(code, current_time)
+                except Exception as exc:
+                    logger.warning("[%s] Closing indicators unavailable: %s", code, exc)
+                    result.closing_signals = {}
+
             if result and result.success:
                 logger.info(
                     f"[{code}] Analysis completed: {result.operation_advice}, "
                     f"score {result.sentiment_score}"
                 )
                 
-                if get_market_for_stock(code) == "us":
-                    try:
-                        result.closing_signals = self._us_closing_signals(code, current_time)
-                    except Exception as exc:
-                        logger.warning("[%s] Closing indicators unavailable: %s", code, exc)
-                        result.closing_signals = {}
-
                 # 单股推送模式（#55）：每分析完一只股票立即推送
                 if single_stock_notify and not _is_current_stock_cancelled():
                     self._send_single_stock_notification(
@@ -5789,6 +5806,8 @@ class StockAnalysisPipeline:
                         fallback_code=code,
                     )
             elif result:
+                if single_stock_notify and not _is_current_stock_cancelled():
+                    self._notify_closing_only(code, result)
                 logger.warning(
                     f"[{code}] Analysis unsuccessful: {result.error_message or 'unknown error'}"
                 )
@@ -6029,6 +6048,9 @@ class StockAnalysisPipeline:
                                 f"[{code}] Analysis result marked as failed, excluded from summary: "
                                 f"{result.error_message or 'unknown reason'}"
                             )
+
+                            if single_stock_notify and send_notification and not dry_run:
+                                self._notify_closing_only(code, result)
 
                         # Issue #128: 分析间隔 - 在个股分析和大盘分析之间添加延迟
                         if completed_count < len(stock_codes) and analysis_delay > 0:

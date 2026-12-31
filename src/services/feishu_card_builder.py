@@ -216,7 +216,7 @@ def _ui(lang: str) -> Dict[str, str]:
     }
 
 
-def _closing_lines(data: dict, en: bool) -> str:
+def format_closing_lines(data: dict, en: bool) -> str:
     missing = "Insufficient history" if en else "数据不足"
     if not data:
         return "Closing indicators unavailable" if en else "收盘技术指标暂不可用"
@@ -271,7 +271,7 @@ def _build_stock_elements(s: Any, ui: Dict[str, str], *, show_stock_heading: boo
 
     closing = getattr(s, "closing_signals", None)
     if isinstance(closing, dict):
-        elems.append({"tag": "markdown", "content": _closing_lines(closing, s.report_language == "en")})
+        elems.append({"tag": "markdown", "content": format_closing_lines(closing, s.report_language == "en")})
 
     # Alert-First risk alerts
     risks = list(getattr(s, "risk_alerts", ()) or ())

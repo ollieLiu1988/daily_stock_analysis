@@ -142,7 +142,7 @@ Go to your forked repo → `Settings` → `Secrets and variables` → `Actions` 
 | `NOTIFICATION_MIN_SEVERITY` | Minimum severity: `info`, `warning`, `error`, `critical`. Empty keeps current behavior | Optional |
 | `NOTIFICATION_DAILY_DIGEST_ENABLED` | Reserved daily digest flag. The current implementation does not send or persist digests | Optional |
 
-US stock cards in Feishu show the last completed close, MA20/50/60/120/200 and percentage deviations, plus current positions and latest cross dates for MA20/60, 60/120, 120/200, 50/200 and MACD (DIF/DEA). Up to 300 consecutive sessions are used. Missing averages are never substituted on this panel. In Actions set `SINGLE_STOCK_NOTIFY=true` and `REPORT_TYPE=full`. Run `full` for stocks and market review or `stocks-only` for stocks alone.
+US stock cards in Feishu show the last completed close, MA20/50/60/120/200 and percentage deviations, plus current positions and latest cross dates for MA20/60, 60/120, 120/200, 50/200 and MACD (DIF/DEA). Up to 300 consecutive sessions are used. Missing averages are never substituted on this panel. In Actions set `SINGLE_STOCK_NOTIFY=true` and `REPORT_TYPE=full`. Run `full` for stocks and market review or `stocks-only` for stocks alone. With single-stock notifications enabled, a failed US AI result with valid closing data sends indicators only to configured report channels, without AI scores or advice.
 
 > Compatibility note: `REPORT_SHOW_LLM_MODEL` keeps the previous default-visible behavior (`true`) and only changes report footer rendering. It does not alter provider/model/Base URL, LiteLLM routing, or runtime model persistence/migration/cleanup semantics. Rollback is to remove the variable or set it back to `true`.
 
